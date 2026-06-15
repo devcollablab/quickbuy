@@ -18,14 +18,14 @@ export const AuthProvider = ({ children }) => {
 
   const fetchUser = async (token) => {
     try {
-      // ✅ basic user
+      // basic user
       const meRes = await axios.get(urlGetMe, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
 
-      // ✅ optional profile
+      // optional profile
       let profileData = {};
 
       try {
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }) => {
         // ignore if profile not created
       }
 
-      // ✅ merged user object
+      // merged user object
       setUser({
         ...meRes.data,
         ...profileData,
@@ -63,7 +63,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  // ✅ auth checker
+  // auth checker
   const requireAuth = useCallback(() => {
     if (!isLoggedIn) {
       // open auth modal here if needed

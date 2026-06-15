@@ -126,7 +126,7 @@ export function CartProvider({ children }) {
 
   const updateQuantity = useCallback(
     async (item, quantity) => {
-      debugger;
+      
       
       if (quantity < 1) {
         await removeFromCart(item);

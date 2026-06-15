@@ -59,7 +59,7 @@ export default function ProductDetail() {
           return;
         }
   
-        debugger;
+        
   
         const productResponse = await customAxios.get(
           urlGetProductById(productId)
@@ -145,6 +145,11 @@ const handleAddToCart = () => {
     return;
   }
 
+  if ((display.stockCount ?? 0) <= 0) {
+    showToast("No stock available. Coming Soon!", "error");
+    return;
+  }
+
   addToCart(display, quantity);
   showToast(`${display.name} added to cart`);
 };
@@ -219,9 +224,16 @@ const handleAddToCart = () => {
             <p className="font-display text-4xl text-gradient-gold mb-6">
               {formatPrice(display.price)}
             </p>
-            <p className="text-stone-600 leading-relaxed mb-8">{display.description}</p>
+            {/* <p className="text-stone-600 leading-relaxed mb-8">{display.description}</p> */}
 
             <div className="glass rounded-xl p-5 mb-6 space-y-3">
+              <h3 className="text-xs tracking-widest uppercase text-gold-dark">Fragrance Notes</h3>
+              
+              <p className="text-stone-600 leading-relaxed mb-8">{display.description}</p>
+              
+            </div>
+
+            {/* <div className="glass rounded-xl p-5 mb-6 space-y-3">
               <h3 className="text-xs tracking-widest uppercase text-gold-dark">Fragrance Notes</h3>
               <div className="grid grid-cols-3 gap-4 text-sm text-stone-700">
                 <div>
@@ -237,7 +249,7 @@ const handleAddToCart = () => {
                   <p>{display.baseNotes}</p>
                 </div>
               </div>
-            </div>
+            </div> */}
 
             {sizeVariants.length > 1 && (
               <div className="mb-6">
@@ -282,9 +294,16 @@ const handleAddToCart = () => {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 mb-8">
-              <Button variant="primary" className="flex-1" onClick={handleAddToCart}>
-                <ShoppingBag className="w-4 h-4" /> Add to Cart
-              </Button>
+            <Button
+  variant="primary"
+  className="flex-1"
+  onClick={handleAddToCart}
+>
+  <ShoppingBag className="w-4 h-4" />
+  {(display.stockCount ?? 0) > 0
+    ? "Add to Cart"
+    : "Coming Soon"}
+</Button>
               <button
                 type="button"
                 onClick={() => {
@@ -345,9 +364,15 @@ const handleAddToCart = () => {
       </div>
 
       <div className="md:hidden fixed bottom-16 left-0 right-0 p-4 glass border-t border-stone-200 z-30">
-        <Button variant="primary" className="w-full" onClick={handleAddToCart}>
-          Add to Cart — {formatPrice(display.price * quantity)}
-        </Button>
+      <Button
+  variant="primary"
+  className="w-full"
+  onClick={handleAddToCart}
+>
+  {(display.stockCount ?? 0) > 0
+    ? `Add to Cart — ${formatPrice(display.price * quantity)}`
+    : "Coming Soon"}
+</Button>
       </div>
     </motion.div>
   );

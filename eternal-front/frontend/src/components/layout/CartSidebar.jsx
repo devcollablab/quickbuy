@@ -68,7 +68,7 @@ export default function CartSidebar() {
               <div className="p-6 border-t border-white/10 space-y-4">
                 <div className="flex justify-between text-lg">
                   <span className="text-white/60">Total</span>
-                  <span className="font-display text-2xl text-gradient-gold">{formatPrice(total)}</span>
+                  <span className="font-display text-2xl text-gradient-black">{formatPrice(total)}</span>
                 </div>
                 <Button variant="primary" className="w-full" onClick={handleCheckout}>
                   Checkout
