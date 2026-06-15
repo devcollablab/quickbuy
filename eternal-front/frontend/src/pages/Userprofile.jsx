@@ -137,7 +137,7 @@ const [loadingAvatars, setLoadingAvatars] = useState(false);
 
   // CREATE PROFILE
   const createProfile = async () => {
-    debugger;
+    
     try {
       const res = await customAxios.post(urlCreateProfile, userInfo);
       setUserInfo(res.data);

@@ -99,7 +99,7 @@ export default function ProductCard({ product, index = 0 }) {
             {product.topNotes} · {product.middleNotes} · {product.baseNotes}
           </p>
           <div className="flex items-center justify-between pt-1">
-            <span className="font-display text-2xl text-gradient-gold">{formatPrice(product.price)}</span>
+            <span className="font-display text-2xl text-gradient-black">{formatPrice(product.price)}</span>
             <span className="text-xs text-stone-400">★ {product.rating}</span>
           </div>
         </div>

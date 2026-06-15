@@ -13,7 +13,7 @@ export function ProductsProvider({ children }) {
 
   // Fetch products only from backend API
   const fetchProducts = useCallback(async (categoryName = null) => {
-    debugger;
+    
     setLoading(true);
     setError(null);
 
@@ -26,7 +26,7 @@ export function ProductsProvider({ children }) {
       if (categoryName) {
         params.category_name = categoryName;
       }
-      debugger;
+      
       const response = await customAxios.get(urlGetProducts, {
         withCredentials: true,
       });
