@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Heart, ShoppingBag, Truck, Shield, Star, Minus, Plus } from "lucide-react";
 import { formatPrice, productReviews } from "../data/products";
@@ -32,7 +32,7 @@ export default function ProductDetail() {
 
   const catalogProduct = getById(id);
   const { requireAuth } = useAuth();
-
+  const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
@@ -142,6 +142,7 @@ export default function ProductDetail() {
 const handleAddToCart = () => {
   if (!requireAuth()) {
     showToast("Please login first", "error");
+    navigate("/profile");
     return;
   }
 

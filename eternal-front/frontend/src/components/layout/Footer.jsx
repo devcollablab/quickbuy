@@ -49,7 +49,7 @@ export default function Footer() {
             <ul className="space-y-2 text-sm text-stone-500">
               <li><Link to="/collection?filter=men" className="hover:text-gold-dark">Men&apos;s</Link></li>
               <li><Link to="/collection?filter=women" className="hover:text-gold-dark">Women&apos;s</Link></li>
-              <li><Link to="/collection?filter=combo" className="hover:text-gold-dark">Gift Sets</Link></li>
+              {/* <li><Link to="/collection?filter=combo" className="hover:text-gold-dark">Gift Sets</Link></li> */}
             </ul>
           </div>
 
@@ -57,8 +57,8 @@ export default function Footer() {
             <h4 className="text-xs tracking-[0.2em] uppercase text-gold-dark mb-4">Contact</h4>
             <ul className="space-y-3 text-sm text-stone-500">
               <li className="flex items-center gap-2"><Mail className="w-4 h-4 text-gold" /> hello@eternalstand.com</li>
-              <li className="flex items-center gap-2"><Phone className="w-4 h-4 text-gold" /> +91 98765 43210</li>
-              <li className="flex items-start gap-2"><MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" /> Mumbai, India</li>
+              <li className="flex items-center gap-2"><Phone className="w-4 h-4 text-gold" /> +91 9108303524</li>
+              <li className="flex items-start gap-2"><MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" /> Mysore, Karnataka, India</li>
             </ul>
           </div>
         </div>

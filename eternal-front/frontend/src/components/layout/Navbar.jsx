@@ -153,12 +153,12 @@ export default function Navbar() {
                     onClick={() => { logout(); setMenuOpen(false); }}
                     className="text-sm text-stone-600 hover:text-gold-dark"
                   >
-                    Sign out ({user.email})
+                    Sign out ({user?.email?.split("@")[0]})
                   </button>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => { openAuth("login"); setMenuOpen(false); }}
+                    onClick={() => { navigate("/profile"); setMenuOpen(false); }}
                     className="text-sm text-gold-dark tracking-widest uppercase"
                   >
                     Sign In

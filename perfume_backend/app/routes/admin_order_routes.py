@@ -168,16 +168,19 @@ async def batch_process_orders(
 
 
 # =========================
-# PROCESSING → COMPLETED
+# PROCESSING → SHIPPED
 # =========================
-@router.post("/complete")
-def complete_orders(
+@router.post("/ship")
+def ship_orders(
     order_ids: List[int],
     db: Session = Depends(get_db),
     admin=Depends(get_admin)
 ):
     if not order_ids:
-        raise HTTPException(status_code=400, detail="No order IDs provided")
+        raise HTTPException(
+            status_code=400,
+            detail="No order IDs provided"
+        )
 
     orders = (
         db.query(Order)
@@ -195,11 +198,11 @@ def complete_orders(
         )
 
     for order in orders:
-        order.order_status = "COMPLETED"
+        order.order_status = "SHIPPED"
 
     db.commit()
 
     return {
-        "message": "Orders completed successfully",
-        "completed_orders": order_ids
+        "message": "Orders shipped successfully",
+        "shipped_orders": order_ids
     }

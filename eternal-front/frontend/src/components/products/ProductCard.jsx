@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Eye, Heart, ShoppingBag } from "lucide-react";
 import { formatPrice, getImageFallback } from "../../data/products";
@@ -17,12 +17,18 @@ export default function ProductCard({ product, index = 0 }) {
   const wished = isWishlisted(product.id);
   const fallback = getImageFallback(product.images[0]);
   const { requireAuth } = useAuth();
+  const navigate = useNavigate();
 
   const handleAddToCart = (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (!requireAuth()) {
       showToast("Please login first", "error");
+      navigate("/profile");
+      return;
+    }
+    if ((product.stockCount ?? 0) <= 0) {
+      showToast("No stock available. Coming Soon!", "error");
       return;
     }
     addToCart(product);
@@ -76,8 +82,10 @@ export default function ProductCard({ product, index = 0 }) {
 
           <div className="absolute inset-x-0 bottom-0 p-4 flex gap-2 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
             <Button variant="primary" className="flex-1 py-2 text-xs" onClick={handleAddToCart}>
-              <ShoppingBag className="w-3.5 h-3.5" />
-              Add to Cart
+            <ShoppingBag className="w-3.5 h-3.5" />
+            {(product.stockCount ?? 0) > 0
+    ? `Add to Cart`
+    : "Coming Soon"}
             </Button>
             <Link
               to={`/product/${product.id}`}

@@ -23,6 +23,7 @@ import ComingSoon from "./pages/ComingSoon";
 import UserProfile from "./pages/Userprofile";
 import Signup from "./pages/Signup";
 import Forgotpassword from "./pages/Forgotpassword";
+import ScrollToTop from "./components/ScrollToTop";
 
 function AppContent() {
   const [loading, setLoading] = useState(true);
@@ -65,6 +66,7 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
+     <ScrollToTop/>
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
@@ -78,6 +80,7 @@ export default function App() {
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>
+      
     </BrowserRouter>
   );
 }

@@ -141,29 +141,19 @@ class ProfileAvatar(Base):
 # ================= ORDERS =================
 class OrderItem(Base):
     __tablename__ = "order_items"
-
+    
     id = Column(Integer, primary_key=True)
-
-    order_id = Column(
-        Integer,
-        ForeignKey("orders.id", ondelete="CASCADE")
-    )
-
-    product_id = Column(
-        Integer,
-        ForeignKey("products.id", ondelete="SET NULL")
-    )
-
-    variant_id = Column(  
-        Integer,
-        ForeignKey("product_variants.id", ondelete="SET NULL"),
-        nullable=True
-    )
-
+    order_id = Column(Integer,ForeignKey("orders.id", ondelete="CASCADE"))
+    product_id = Column(Integer,ForeignKey("products.id", ondelete="SET NULL"))
+    variant_id = Column(Integer,ForeignKey("product_variants.id", ondelete="SET NULL"),nullable=True)
     quantity = Column(Integer, nullable=False)
     price_at_purchase = Column(Float, nullable=False)
-
-    # relationships
+    item_status = Column(String(20), nullable=False, default="ACTIVE")
+    cancelled_at = Column(DateTime, nullable=True)
+    request_type = Column(String(20), nullable=True)
+    support_requested_at = Column(DateTime, nullable=True)
+    support_reason = Column(String(500), nullable=True)
+    # Relationships
     order = relationship("Order", back_populates="items")
     product = relationship("Product")
     variant = relationship("ProductVariant")
@@ -186,7 +176,7 @@ class Order(Base):
     total_amount = Column(Float, nullable=False)
     payment_status = Column(String(20), default="PAID")
     order_status = Column(String(20), default="PENDING")
-
+    delivered_at = Column(DateTime,nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -287,3 +277,20 @@ class ProductVariant(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     product = relationship("Product", back_populates="variants")
+
+#==================== app_settings =================
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(100), unique=True, nullable=False)
+    value = Column(String(255), nullable=False)
+    description = Column(String(500), nullable=True)
+
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(
+        DateTime,
+        server_default=func.now(),
+        onupdate=func.now()
+    )

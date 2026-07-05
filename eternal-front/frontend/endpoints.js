@@ -40,6 +40,7 @@ export const urlDeleteCart = `${baseURL}/api/v1/cart/remove`;
   export const urlCreateOrder = `${baseURL}/api/v1/payment/create-order`;
   export const urlVerifyPayment = `${baseURL}/api/v1/orders/verify-payment`;  
   export const urlMyOrders = `${baseURL}/api/v1/orders/my-orders`;
+  export const urlCancelOrder = `${baseURL}/api/v1/orders/cancel-items`;
 
   export const urlGetAvatars = `${baseURL}/api/v1/avatars/`;
   export const urlChangeAvatar = (avatarId) => 
