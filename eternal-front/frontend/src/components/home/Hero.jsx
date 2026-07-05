@@ -88,12 +88,12 @@ useEffect(() => {
   initial={{ opacity: 0, y: 30 }}
   animate={{ opacity: 1, y: 0 }}
   transition={{ delay: 1.2 }}
-  className="w-full mt-16"
+  className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen mt-16"
 >
   <SafeImage
     src={banners[currentBanner]}
     alt={`Banner ${currentBanner + 1}`}
-    className="w-full max-w-7xl mx-auto h-[250px] sm:h-[350px] md:h-[450px] lg:h-[550px] object-cover rounded-xl shadow-2xl"
+    className="w-full h-[250px] sm:h-[350px] md:h-[450px] lg:h-[550px] object-cover rounded-xl shadow-2xl"
   />
 </motion.div>
 

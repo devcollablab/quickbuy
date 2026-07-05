@@ -6,8 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import CartItem, Product, ProductVariant, Order, OrderItem, PaymentOrder, User
-from app.core.email_oauth2 import send_order_confirmation_email
-from app.schemas import RazorpayVerify
+from app.schemas import RazorpayVerify, CancelOrderItemsRequest, OrderSupportRequest
 from app.auth import get_current_user
 from app.config import settings, redis_client
 from app.core.audit import log_payment_verified, log_order_created, log_suspicious_activity
@@ -16,6 +15,11 @@ from fastapi import Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 from sqlalchemy import text
+from datetime import datetime, timedelta
+from app.core.order_email import send_order_confirmation
+from app.schemas import OrderSupportRequest
+from app.core.app_settings import get_setting
+from app.constants.order_constants import (OrderItemStatus,SupportRequestType,)
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 logger = logging.getLogger(__name__)
@@ -189,6 +193,29 @@ def verify_payment_and_create_order(
         # FINAL COMMIT
         db.commit()
 
+        try:
+            fresh_order = (
+                db.query(Order)
+                .options(
+                    joinedload(Order.items).joinedload(OrderItem.product),
+                    joinedload(Order.items).joinedload(OrderItem.variant),
+                    joinedload(Order.user)
+                )
+                .filter(Order.id == order.id)
+                .first()
+            )
+
+            if fresh_order:
+                send_order_confirmation(fresh_order)
+            else:
+                logger.warning(
+                    f"Order {order.id} not found after commit. Skipping confirmation email."
+                )
+
+        except Exception:
+            logger.exception(
+                f"Failed to send confirmation email for order {order.id}"
+            )
         return {
             "message": "Order placed successfully",
             "order_id": order.id
@@ -216,7 +243,7 @@ def get_my_orders(
         joinedload(Order.items)
         .joinedload(OrderItem.product),
         joinedload(Order.items)
-        .joinedload(OrderItem.variant) 
+        .joinedload(OrderItem.variant)
     ).filter(
         Order.user_id == user.id
     ).order_by(Order.id.desc())
@@ -253,13 +280,16 @@ def get_my_orders(
             size_ml = variant.size_ml if variant else None
 
             products.append({
+                "order_item_id": item.id,
                 "product_id": item.product_id,
                 "name": product_name,
-                "size_ml": size_ml,  
+                "size_ml": size_ml,
                 "price": item.price_at_purchase,
                 "quantity": item.quantity,
                 "total": item.price_at_purchase * item.quantity,
-                "image_url": image_url
+                "image_url": image_url,
+                "item_status": item.item_status,
+                "cancelled_at": item.cancelled_at
             })
 
         response.append({
@@ -279,4 +309,188 @@ def get_my_orders(
             "total": total,
             "pages": (total + per_page - 1) // per_page
         }
+    }
+
+@router.post("/cancel-items")
+def cancel_order_items(
+    data: CancelOrderItemsRequest,
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user)
+):
+    if not data.order_item_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="No order items provided"
+        )
+
+    items = (
+        db.query(OrderItem)
+        .join(Order)
+        .filter(
+            OrderItem.id.in_(data.order_item_ids),
+            Order.user_id == user.id
+        )
+        .all()
+    )
+
+    if not items:
+        raise HTTPException(
+            status_code=404,
+            detail="No valid order items found"
+        )
+
+    cancelled_items = []
+
+    for item in items:
+
+        # Cannot cancel after shipment
+        if item.order.order_status in ["SHIPPED", "DELIVERED"]:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Order item {item.id} has already been shipped."
+            )
+
+        if item.item_status == "CANCELLED":
+            raise HTTPException(
+                status_code=422,
+                detail=f"Order item {item.id} is already cancelled."
+            )
+
+        # Restore stock
+        if item.variant_id:
+            variant = (
+                db.query(ProductVariant)
+                .filter(ProductVariant.id == item.variant_id)
+                .first()
+            )
+
+            if variant:
+                variant.stock += item.quantity
+
+        else:
+            product = (
+                db.query(Product)
+                .filter(Product.id == item.product_id)
+                .first()
+            )
+
+            if product:
+                product.stock += item.quantity
+
+        item.item_status = "CANCELLED"
+        item.cancelled_at = datetime.utcnow()
+
+        cancelled_items.append(item.id)
+
+    # Check every affected order
+    affected_order_ids = {item.order_id for item in items}
+
+    for order_id in affected_order_ids:
+
+        active_items = (
+            db.query(OrderItem)
+            .filter(
+                OrderItem.order_id == order_id,
+                OrderItem.item_status == "ACTIVE"
+            )
+            .count()
+        )
+
+        if active_items == 0:
+            order = db.query(Order).filter(Order.id == order_id).first()
+            order.order_status = "CANCELLED"
+
+    db.commit()
+
+    return {
+        "message": "Items cancelled successfully",
+        "cancelled_order_items": cancelled_items
+    }
+
+@router.post("/request-support")
+def request_support(
+    data: OrderSupportRequest,
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user)
+):
+    # Feature toggle
+    support_enabled = (
+        get_setting(db, "ENABLE_RETURNS", "true").lower() == "true"
+    )
+
+    if not support_enabled:
+        raise HTTPException(
+            status_code=422,
+            detail="Support requests are currently disabled."
+        )
+
+    updated_items = []
+
+    for order_item_id in data.order_item_ids:
+
+        item = (
+            db.query(OrderItem)
+            .join(Order)
+            .filter(
+                OrderItem.id == order_item_id,
+                Order.user_id == user.id
+            )
+            .first()
+        )
+
+        if not item:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Order item {order_item_id} not found."
+            )
+
+        # Only delivered orders can request support
+        if item.order.order_status != "DELIVERED":
+            raise HTTPException(
+                status_code=422,
+                detail=f"Order item {order_item_id} has not been delivered yet."
+            )
+
+        if not item.order.delivered_at:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Delivery date missing for order item {order_item_id}."
+            )
+
+        # Check return window
+        return_window_days = int(
+            get_setting(db, "RETURN_WINDOW_DAYS", 3)
+        )
+
+        last_support_date = (
+            item.order.delivered_at +
+            timedelta(days=return_window_days)
+        )
+
+        if datetime.utcnow() > last_support_date:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Support window expired for order item {order_item_id}."
+            )
+
+        # Item must be active
+        if item.item_status != OrderItemStatus.ACTIVE:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Order item {order_item_id} is not eligible for support."
+            )
+
+        item.item_status = OrderItemStatus.SUPPORT_REQUESTED
+        item.request_type = data.request_type
+        item.support_reason = data.reason
+        item.support_requested_at = datetime.utcnow()
+
+        updated_items.append(item.id)
+
+    db.commit()
+
+    return {
+        "message": "Support request submitted successfully.",
+        "request_type": data.request_type,
+        "order_item_ids": updated_items
     }

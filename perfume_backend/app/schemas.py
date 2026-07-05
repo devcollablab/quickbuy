@@ -298,3 +298,44 @@ class ProductV2Out(BaseModel):
     variants: Optional[List[VariantOut]] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+class CancelOrderItemsRequest(BaseModel):
+    order_item_ids: List[int]
+
+class ReturnRequest(BaseModel):
+    order_item_id: int
+    reason: str
+
+class OrderSupportRequest(BaseModel):
+    order_item_ids: List[int]
+    request_type: str
+    reason: str
+
+    @field_validator("request_type")
+    @classmethod
+    def validate_request_type(cls, value):
+        allowed = {"REFUND", "REPLACEMENT"}
+
+        if value not in allowed:
+            raise ValueError(
+                "request_type must be REFUND or REPLACEMENT"
+            )
+
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value):
+        value = value.strip()
+
+        if len(value) < 5:
+            raise ValueError(
+                "Reason must contain at least 5 characters."
+            )
+
+        if len(value) > 500:
+            raise ValueError(
+                "Reason cannot exceed 500 characters."
+            )
+
+        return value

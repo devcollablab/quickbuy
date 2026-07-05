@@ -15,6 +15,7 @@ from app.config import settings
 from app.core.rate_limiter import limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi import _rate_limit_exceeded_handler
+from app.routes import admin_shipping_routes
 
 # Routes
 from app.routes import (
@@ -187,7 +188,7 @@ app.include_router(order_routes.router)
 app.include_router(user_profile_routes.router)
 app.include_router(avatar_routes.router)
 app.include_router(webhook_routes.router)
-
+app.include_router(admin_shipping_routes.router)
 
 # =========================
 # HEALTH CHECK

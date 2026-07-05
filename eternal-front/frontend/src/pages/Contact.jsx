@@ -11,7 +11,7 @@ export default function Contact() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    showToast("Message sent! We'll respond within 24 hours. (Demo)");
+    showToast("Message sent! We'll respond within 24 hours.");
     setForm({ name: "", email: "", message: "" });
   };
 
@@ -32,8 +32,8 @@ export default function Contact() {
           <div className="space-y-6">
             {[
               { icon: Mail, label: "Email", value: "hello@eternalstand.com" },
-              { icon: Phone, label: "Phone", value: "+91 98765 43210" },
-              { icon: MapPin, label: "Address", value: "Bandra West, Mumbai, India 400050" },
+              { icon: Phone, label: "Phone", value: "+91 9108303524" },
+              { icon: MapPin, label: "Address", value: "Mysore, Karnataka, India" },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="flex items-start gap-4 glass rounded-xl p-6">
                 <div className="w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center shrink-0">

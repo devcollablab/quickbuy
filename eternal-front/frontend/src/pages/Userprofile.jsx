@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Box, ChevronRight, LogOut, Pencil } from "lucide-react";
-import { urlChangeAvatar, urlCreateProfile, urlGetAvatars, urlGetProfile, urlMyOrders, urlUpdateProfile } from "../../endpoints";
+import { urlCancelOrder, urlChangeAvatar, urlCreateProfile, urlGetAvatars, urlGetProfile, urlMyOrders, urlUpdateProfile } from "../../endpoints";
 import customAxios from "../components/customAxios";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -27,6 +27,9 @@ const [loadingOrders, setLoadingOrders] = useState(false);
 const [avatars, setAvatars] = useState([]);
 const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 const [loadingAvatars, setLoadingAvatars] = useState(false);
+
+const [showCancelModal, setShowCancelModal] = useState(false);
+const [selectedOrderItems, setSelectedOrderItems] = useState([]);
 
   const [userInfo, setUserInfo] = useState({
     full_name: "",
@@ -133,6 +136,11 @@ const [loadingAvatars, setLoadingAvatars] = useState(false);
         console.error(err);
       }
     }
+  };
+
+  const handleCancelClick = (orderItemIds) => {
+    setSelectedOrderItems(orderItemIds);
+    setShowCancelModal(true);
   };
 
   // CREATE PROFILE
@@ -258,6 +266,32 @@ const [loadingAvatars, setLoadingAvatars] = useState(false);
   
     } catch (err) {
       console.error("Error selecting avatar", err);
+    }
+  };
+
+  const confirmCancelOrder = async () => {
+    try {
+      await customAxios.post(urlCancelOrder, {
+        order_item_ids: selectedOrderItems,
+      });
+  
+      setToast({
+        message: "Order cancelled successfully",
+        type: "success",
+      });
+  
+      setShowCancelModal(false);
+      setSelectedOrderItems([]);
+  
+      fetchOrders();
+  
+    } catch (err) {
+      setToast({
+        message:
+          err.response?.data?.detail ||
+          "Failed to cancel order",
+        type: "error",
+      });
     }
   };
 
@@ -649,8 +683,11 @@ ${
             {/* ORDER HEADER */}
             <div className="flex justify-between border-b pb-3 mb-3">
               <div>
-                <p className="font-medium">
+                {/* <p className="font-medium">
                   Order #{order.order_id}
+                </p> */}
+                <p className="font-medium">
+                  Order Placed
                 </p>
 
                 <p className="text-sm text-gray-500">
@@ -659,14 +696,29 @@ ${
               </div>
 
               <div className="text-right">
-                <p className="text-green-600 text-sm font-semibold">
-                  {order.order_status}
-                </p>
+  <p className="text-green-600 text-sm font-semibold">
+    {order.order_status}
+  </p>
 
-                <p className="font-medium">
-                  ₹{order.total_amount}
-                </p>
-              </div>
+  <p className="font-medium">
+    ₹{order.total_amount}
+  </p>
+
+  {order.order_status !== "Cancelled" && (
+    <button
+    onClick={() =>
+      handleCancelClick(
+        order.products
+          .filter((p) => p.item_status === "ACTIVE")
+          .map((p) => p.order_item_id)
+      )
+    }
+    className="text-red-600 text-sm underline mt-2 hover:text-red-700"
+  >
+    Cancel Order
+  </button>
+  )}
+</div>
             </div>
 
             {/* PRODUCTS */}
@@ -682,21 +734,37 @@ ${
                     className="w-16 h-16 object-cover rounded"
                   />
 
-                  <div className="flex-1">
-                    <p className="font-medium">
-                      {product.name}
-                    </p>
+<div className="flex-1">
+          <p>{product.name}</p>
+          <p className="text-sm text-gray-500">
+  Qty: {product.quantity}
+</p>
 
-                    <p className="text-sm text-gray-500">
-                      Qty: {product.quantity}
-                    </p>
-                  </div>
+<p
+  className={`text-xs ${
+    product.item_status === "CANCELLED"
+      ? "text-red-600"
+      : "text-green-600"
+  }`}
+>
+  {product.item_status}
+</p>
 
-                  <p className="font-medium">
-                    ₹{product.total}
-                  </p>
-                </div>
-              ))}
+          {product.item_status !== "CANCELLED" && (
+              <button
+                  onClick={() =>
+                      handleCancelClick(product.order_item_id)
+                  }
+                  className="text-red-600 text-sm underline mt-2"
+              >
+                  Cancel Item
+              </button>
+          )}
+      </div>
+
+      <p>₹{product.total}</p>
+  </div>
+))}
             </div>
 
           </div>
@@ -712,6 +780,38 @@ ${
       </div>
   
     </div>
+    {showCancelModal && (
+  <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+    <div className="bg-white rounded-xl p-6 w-[90%] max-w-sm">
+      <h3 className="text-lg font-semibold mb-3">
+        Cancel Order
+      </h3>
+
+      <p className="text-gray-600 mb-6">
+        Are you sure you want to cancel this order?
+      </p>
+
+      <div className="flex justify-end gap-3">
+        <button
+          onClick={() => {
+            setShowCancelModal(false);
+            //setSelectedOrderId(null);
+          }}
+          className="px-4 py-2 border rounded-lg hover:bg-gray-100"
+        >
+          No
+        </button>
+
+        <button
+          onClick={confirmCancelOrder}
+          className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+        >
+          Yes
+        </button>
+      </div>
+    </div>
+  </div>
+)}
     </>
   );
 };
