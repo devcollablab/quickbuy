@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Box, ChevronRight, LogOut, Pencil } from "lucide-react";
-import { urlCancelOrder, urlChangeAvatar, urlCreateProfile, urlGetAvatars, urlGetProfile, urlMyOrders, urlUpdateProfile } from "../../endpoints";
+import { urlCancelOrder, urlChangeAvatar, urlCreateProfile, urlGetAvatars, urlGetProfile, urlMyOrders, urlRequestSupport, urlUpdateProfile } from "../../endpoints";
 import customAxios from "../components/customAxios";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -30,6 +30,13 @@ const [loadingAvatars, setLoadingAvatars] = useState(false);
 
 const [showCancelModal, setShowCancelModal] = useState(false);
 const [selectedOrderItems, setSelectedOrderItems] = useState([]);
+const [showSupportModal, setShowSupportModal] = useState(false);
+
+const [supportData, setSupportData] = useState({
+  order_item_ids: [],
+  request_type: "RETURN",
+  reason: "",
+});
 
   const [userInfo, setUserInfo] = useState({
     full_name: "",
@@ -286,12 +293,52 @@ const [selectedOrderItems, setSelectedOrderItems] = useState([]);
       fetchOrders();
   
     } catch (err) {
+      const detail = err.response?.data?.detail;
+
+setToast({
+  message:
+    typeof detail === "string"
+      ? detail
+      : detail?.msg || "Failed to cancel order",
+  type: "error",
+});
+    }
+  };
+
+  const handleSupportClick = (orderItemIds) => {
+    setSupportData({
+      order_item_ids: Array.isArray(orderItemIds)
+        ? orderItemIds
+        : [orderItemIds],
+      request_type: "RETURN",
+      reason: "",
+    });
+  
+    setShowSupportModal(true);
+  };
+
+  const submitSupportRequest = async () => {
+    try {
+      await customAxios.post(urlRequestSupport, supportData);
+  
+      setToast({
+        message: "Support request submitted successfully",
+        type: "success",
+      });
+  
+      setShowSupportModal(false);
+  
+      fetchOrders();
+  
+    } catch (err) {
+  
       setToast({
         message:
           err.response?.data?.detail ||
-          "Failed to cancel order",
+          "Unable to submit support request",
         type: "error",
       });
+  
     }
   };
 
@@ -725,7 +772,7 @@ ${
             <div className="space-y-3">
               {order.products.map((product) => (
                 <div
-                  key={product.product_id}
+                  key={product.order_item_id}
                   className="flex items-center gap-4"
                 >
                   <img
@@ -735,32 +782,44 @@ ${
                   />
 
 <div className="flex-1">
-          <p>{product.name}</p>
-          <p className="text-sm text-gray-500">
-  Qty: {product.quantity}
-</p>
+  <p>{product.name}</p>
 
-<p
-  className={`text-xs ${
-    product.item_status === "CANCELLED"
-      ? "text-red-600"
-      : "text-green-600"
-  }`}
->
-  {product.item_status}
-</p>
+  <p className="text-sm text-gray-500">
+    Qty: {product.quantity}
+  </p>
 
-          {product.item_status !== "CANCELLED" && (
-              <button
-                  onClick={() =>
-                      handleCancelClick(product.order_item_id)
-                  }
-                  className="text-red-600 text-sm underline mt-2"
-              >
-                  Cancel Item
-              </button>
-          )}
-      </div>
+  <p
+    className={`text-xs ${
+      product.item_status === "CANCELLED"
+        ? "text-red-600"
+        : "text-green-600"
+    }`}
+  >
+    {product.item_status}
+  </p>
+
+  {/* Cancel Item */}
+  {product.item_status === "ACTIVE" &&
+    order.order_status !== "DELIVERED" && (
+      <button
+        onClick={() => handleCancelClick(product.order_item_id)}
+        className="text-red-600 text-sm underline mt-2"
+      >
+        Cancel Item
+      </button>
+  )}
+
+  {/* Request Support */}
+  {product.item_status === "ACTIVE" &&
+    order.order_status === "DELIVERED" && (
+      <button
+        onClick={() => handleSupportClick(product.order_item_id)}
+        className="text-blue-600 text-sm underline mt-2 ml-3"
+      >
+        Request Support
+      </button>
+  )}
+</div>
 
       <p>₹{product.total}</p>
   </div>
@@ -812,6 +871,73 @@ ${
     </div>
   </div>
 )}
+
+{showSupportModal && (
+<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+  <div className="bg-white rounded-xl p-6 w-[90%] max-w-md">
+
+    <h2 className="text-lg font-semibold mb-4">
+      Request Support
+    </h2>
+
+    <label className="block text-sm mb-2">
+      Request Type
+    </label>
+
+    <select
+      className="border rounded w-full p-2 mb-4"
+      value={supportData.request_type}
+      onChange={(e)=>
+        setSupportData({
+          ...supportData,
+          request_type:e.target.value
+        })
+      }
+    >
+      <option value="RETURN">Return</option>
+      <option value="REPLACEMENT">Replacement</option>
+      <option value="REFUND">Refund</option>
+    </select>
+
+    <label className="block text-sm mb-2">
+      Reason
+    </label>
+
+    <textarea
+      rows={4}
+      className="border rounded w-full p-2"
+      placeholder="Describe your issue"
+      value={supportData.reason}
+      onChange={(e)=>
+        setSupportData({
+          ...supportData,
+          reason:e.target.value
+        })
+      }
+    />
+
+    <div className="flex justify-end gap-3 mt-5">
+
+      <button
+        onClick={() => setShowSupportModal(false)}
+        className="border px-4 py-2 rounded"
+      >
+        Cancel
+      </button>
+
+      <button
+        onClick={submitSupportRequest}
+        className="bg-blue-600 text-white px-4 py-2 rounded"
+      >
+        Submit
+      </button>
+
+    </div>
+
+  </div>
+</div>
+)}
+
     </>
   );
 };
