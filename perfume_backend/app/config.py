@@ -1,5 +1,6 @@
+
 from pydantic_settings import BaseSettings
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from functools import lru_cache
 from typing import Optional
 
@@ -7,37 +8,50 @@ from typing import Optional
 class Settings(BaseSettings):
     # ================= DATABASE =================
     DATABASE_URL: Optional[str] = None
+
+    # Local MySQL fallback
     DB_HOST: Optional[str] = None
     DB_USER: Optional[str] = None
     DB_PASSWORD: Optional[str] = None
     DB_NAME: Optional[str] = None
-    
-    @property
-    def DATABASE_URL_RESOLVED(self) -> str:
+
+    @model_validator(mode="after")
+    def configure_database_url(self):
         if self.DATABASE_URL:
             url = self.DATABASE_URL
-    
-            # Render may provide postgres:// instead of postgresql://
+
+            # Normalize Render PostgreSQL URL
             if url.startswith("postgres://"):
                 url = url.replace("postgres://", "postgresql://", 1)
-    
-            # Use psycopg 3 driver
+
+            # Use psycopg 3 driver for PostgreSQL
             if url.startswith("postgresql://"):
                 url = url.replace(
                     "postgresql://",
                     "postgresql+psycopg://",
                     1
                 )
-    
-            return url
-    
-        if all([self.DB_HOST, self.DB_USER, self.DB_PASSWORD, self.DB_NAME]):
-            return (
+
+            self.DATABASE_URL = url
+            return self
+
+        # Fallback to local MySQL configuration
+        if all([
+            self.DB_HOST,
+            self.DB_USER,
+            self.DB_PASSWORD,
+            self.DB_NAME
+        ]):
+            self.DATABASE_URL = (
                 f"mysql+pymysql://{self.DB_USER}:"
                 f"{self.DB_PASSWORD}@{self.DB_HOST}/{self.DB_NAME}"
             )
-    
-        raise ValueError("Database configuration is missing")
+            return self
+
+        raise ValueError(
+            "Database configuration missing. "
+            "Set DATABASE_URL or local MySQL DB variables."
+        )
 
     # ================= AUTH / JWT =================
     SECRET_KEY: str
@@ -49,8 +63,10 @@ class Settings(BaseSettings):
     def validate_secret_key(cls, v):
         if len(v) < 32:
             raise ValueError("SECRET_KEY must be at least 32 characters")
+
         if v.lower() in ["secret", "password", "123456"]:
             raise ValueError("SECRET_KEY is too weak")
+
         return v
 
     # ================= REDIS =================
@@ -60,18 +76,15 @@ class Settings(BaseSettings):
     REDIS_PASSWORD: Optional[str] = None
 
     # ================= EMAIL (OTP) =================
-    # Legacy SMTP (not recommended - use OAuth2 below)
     EMAIL_HOST: str = "smtp.gmail.com"
     EMAIL_PORT: int = 587
     EMAIL_USER: str
-    EMAIL_PASSWORD: str  # App Password, not main Gmail password
+    EMAIL_PASSWORD: str
 
-    # OAuth2 Configuration (RECOMMENDED)
-    # Get these from Google Cloud Console: https://console.cloud.google.com/
+    # OAuth2 Configuration
     GMAIL_OAUTH2_CLIENT_ID: Optional[str] = None
     GMAIL_OAUTH2_CLIENT_SECRET: Optional[str] = None
     GMAIL_OAUTH2_REFRESH_TOKEN: Optional[str] = None
-    # Set to True to force OAuth2, False to use SMTP
     EMAIL_USE_OAUTH2: bool = False
 
     # ================= RAZORPAY =================
@@ -92,7 +105,9 @@ class Settings(BaseSettings):
     ADMIN_SECRET_KEY: str
 
     # ================= CORS =================
-    ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    ALLOWED_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173"
+    )
 
     class Config:
         env_file = ".env"
@@ -132,21 +147,34 @@ def get_redis_client() -> redis.Redis:
                 host=settings.REDIS_HOST,
                 port=settings.REDIS_PORT,
                 db=settings.REDIS_DB,
-                password=settings.REDIS_PASSWORD if settings.REDIS_PASSWORD else None,
+                password=(
+                    settings.REDIS_PASSWORD
+                    if settings.REDIS_PASSWORD
+                    else None
+                ),
                 decode_responses=True,
-                socket_connect_timeout=5,      # Connection timeout
-                socket_timeout=5,                # Operation timeout
-                health_check_interval=30,      # Health check every 30s
-                retry_on_timeout=True,          # Auto-retry on timeout
-                retry_on_error=[redis.ConnectionError, redis.TimeoutError],
+                socket_connect_timeout=5,
+                socket_timeout=5,
+                health_check_interval=30,
+                retry_on_timeout=True,
+                retry_on_error=[
+                    redis.ConnectionError,
+                    redis.TimeoutError
+                ],
             )
+
             # Test the connection
             _redis_client.ping()
-            logger.info(f"Redis connected to {settings.REDIS_HOST}:{settings.REDIS_PORT}")
+
+            logger.info(
+                f"Redis connected to "
+                f"{settings.REDIS_HOST}:{settings.REDIS_PORT}"
+            )
+
         except redis.ConnectionError as e:
             logger.error(f"Redis connection failed: {e}")
-            # Return a mock client that logs operations but doesn't fail
-            # This allows the app to function without Redis (degraded mode)
+
+            # Allow app to function without Redis
             _redis_client = _get_mock_redis()
 
     return _redis_client
@@ -159,8 +187,13 @@ class MockRedis:
     """
 
     def __init__(self):
-        self._logger = logging.getLogger(__name__ + ".mock_redis")
-        self._logger.warning("Using MockRedis - Redis unavailable. Some features disabled.")
+        self._logger = logging.getLogger(
+            __name__ + ".mock_redis"
+        )
+        self._logger.warning(
+            "Using MockRedis - Redis unavailable. "
+            "Some features disabled."
+        )
 
     def get(self, key: str) -> None:
         self._logger.debug(f"MockRedis.get({key})")
@@ -170,8 +203,15 @@ class MockRedis:
         self._logger.debug(f"MockRedis.set({key}, ...)")
         return True
 
-    def setex(self, key: str, seconds: int, value: str) -> bool:
-        self._logger.debug(f"MockRedis.setex({key}, {seconds}, ...)")
+    def setex(
+        self,
+        key: str,
+        seconds: int,
+        value: str
+    ) -> bool:
+        self._logger.debug(
+            f"MockRedis.setex({key}, {seconds}, ...)"
+        )
         return True
 
     def delete(self, *keys) -> int:
@@ -191,7 +231,6 @@ def _get_mock_redis():
 
 
 # Legacy support - maintain backward compatibility
-# This will use lazy initialization via __getattr__ pattern
 class LazyRedis:
     """
     Proxy class for lazy Redis access.
