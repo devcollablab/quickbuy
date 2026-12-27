@@ -6,14 +6,38 @@ from typing import Optional
 
 class Settings(BaseSettings):
     # ================= DATABASE =================
-    DB_HOST: str
-    DB_USER: str
-    DB_PASSWORD: str
-    DB_NAME: str
-
+    DATABASE_URL: Optional[str] = None
+    DB_HOST: Optional[str] = None
+    DB_USER: Optional[str] = None
+    DB_PASSWORD: Optional[str] = None
+    DB_NAME: Optional[str] = None
+    
     @property
-    def DATABASE_URL(self) -> str:
-        return f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}/{self.DB_NAME}"
+    def DATABASE_URL_RESOLVED(self) -> str:
+        if self.DATABASE_URL:
+            url = self.DATABASE_URL
+    
+            # Render may provide postgres:// instead of postgresql://
+            if url.startswith("postgres://"):
+                url = url.replace("postgres://", "postgresql://", 1)
+    
+            # Use psycopg 3 driver
+            if url.startswith("postgresql://"):
+                url = url.replace(
+                    "postgresql://",
+                    "postgresql+psycopg://",
+                    1
+                )
+    
+            return url
+    
+        if all([self.DB_HOST, self.DB_USER, self.DB_PASSWORD, self.DB_NAME]):
+            return (
+                f"mysql+pymysql://{self.DB_USER}:"
+                f"{self.DB_PASSWORD}@{self.DB_HOST}/{self.DB_NAME}"
+            )
+    
+        raise ValueError("Database configuration is missing")
 
     # ================= AUTH / JWT =================
     SECRET_KEY: str
