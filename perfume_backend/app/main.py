@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from app.database import get_db, engine, Base
+from app.database import get_db
 from app.config import settings
 from app.core.rate_limiter import limiter
 from slowapi.errors import RateLimitExceeded
@@ -42,10 +42,10 @@ from app.routes.admin_auth_routes import router as admin_auth_router
 load_dotenv()
 ENV = os.getenv("ENV", "dev")
 
-# =========================
-# DB INIT
-# =========================
-Base.metadata.create_all(bind=engine)
+# # =========================
+# # DB INIT
+# # =========================
+# Base.metadata.create_all(bind=engine)
 
 # =========================
 # APP INIT
