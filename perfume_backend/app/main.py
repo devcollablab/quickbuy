@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, APIRouter, Depends, HTTPException, Request
 from dotenv import load_dotenv
 from fastapi.middleware.cors import CORSMiddleware
@@ -41,11 +42,6 @@ from app.routes.admin_auth_routes import router as admin_auth_router
 # =========================
 load_dotenv()
 ENV = os.getenv("ENV", "dev")
-
-# # =========================
-# # DB INIT
-# # =========================
-# Base.metadata.create_all(bind=engine)
 
 # =========================
 # APP INIT
@@ -128,7 +124,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
     # allow_headers=["Authorization", "Content-Type", "X-Admin-Key", "Idempotency-Key"],
-    allow_headers = ["*"],
+    allow_headers=["*"],
     expose_headers=["X-Request-ID"],
     max_age=600,
 )
